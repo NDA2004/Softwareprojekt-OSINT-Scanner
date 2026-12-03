@@ -1,0 +1,5 @@
+.venv/
+.DS_Store
+Schneller.py
+suchen.py
+ziehungen.json

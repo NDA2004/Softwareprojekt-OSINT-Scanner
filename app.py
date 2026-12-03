@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
 import html
-from modules.exif_analyzer import extract_exif
+from modules.image_analyzer import extract_exif
 from modules.text_analyzer import analyze_text_pii
 from modules.risk_engine import evaluate_findings, findings
 
