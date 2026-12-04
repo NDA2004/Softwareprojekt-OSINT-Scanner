@@ -4,6 +4,7 @@ import html
 from modules.image_analyzer import extract_exif
 from modules.text_analyzer import analyze_text_pii
 from modules.risk_engine import evaluate_findings, findings
+from modules.safe_usage import safe_usage
 
 st.set_page_config(page_title="OSINT Privacy Scanner", layout="wide")
 st.title("OSINT Privacy & Reconnaissance Scanner")
