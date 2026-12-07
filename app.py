@@ -3,7 +3,7 @@ import pandas as pd
 import html
 from modules.image_analyzer import extract_exif
 from modules.text_analyzer import analyze_text_pii
-from modules.risk_engine import evaluate_findings, findings
+from modules.risk_engine import evaluate_findings, Finding
 from modules.safe_usage import safe_usage
 
 st.set_page_config(page_title="OSINT Privacy Scanner", layout="wide")
@@ -20,7 +20,7 @@ with col1:
         accept_multiple_files=True
     )
     
-    exif_results = {"has_exif": False, "has_gps": False, "details": []}
+    engine_findings = []
     
     if uploaded_files:
         st.info(f" Analysiere {len(uploaded_files)} Datei(en)...")
@@ -32,14 +32,16 @@ with col1:
             try:
                 res = extract_exif(file)
                 if res["has_gps"]:
-                    exif_results["has_gps"] = True
+                    engine_findings.append(Finding(role ="ANCHOR", category="Standort",
+                    value = file.name, base_weight=9.0))
                     gps_findings.append({
                         "Name (Fundtyp)": " GPS-Koordinaten",
                         "Gescannte Datei": file.name,
                         "Details": ", ".join(res["details"])
                     })
                 elif res["has_exif"]:
-                    exif_results["has_exif"] = True
+                    engine_findings.append(Finding(role="ENRICHMENT", category="Details",
+                    value = file.name, base_weight=1))
                     exif_findings.append({
                         "Name (Fundtyp)": " Kamera-Metadaten",
                         "Gescannte Datei": file.name,
@@ -63,13 +65,26 @@ with col1:
         else:
             st.success(" SICHER: Alle Bilder sind frei von GPS- und EXIF-Metadaten.")
 
+        st.write("Bereinigte Daten herunterladen")
+        for i, file in enumerate(uploaded_files):
+            try:
+                clean_data = safe_usage(file)
+                st.download_button(
+                    label=f"Bereinigt speichern: clean_{file.name}",
+                    data=clean_data,
+                    file_name=f"clean_{file.name}",
+                    mime=file.type,
+                    key=f"dl_{i}_{file.name}"
+                )
+            except Exception:
+                st.caption(f"Bereinigung für '{file.name}' nicht möglich.")
 
 with col2:
     st.subheader("2. Text-Analyse (Social Media Profil)")
     raw_text = st.text_area(
         "Post oder Bio-Text eingeben:",
-        height=150,
-        placeholder="Hallo! Ich bin Max, am 12.10.1995 geboren..."
+        height=150,         #Es wird nach folgendem Muster gerade gesucht evtl. Anpassungen
+        placeholder="Ich bin Max, Geboren am 1.1.1999"
     )
     
     text_findings = []
@@ -84,6 +99,15 @@ with col2:
             # SZENARIOS A, B, C: Funde im Text
             if text_findings:
                 st.warning(f" {len(text_findings)} sensible Datenkategorien im Text erkannt!")
+                for finding in text_findings:
+                    if finding["kategorie"] in ["Identität", "Nutzername"]:
+                        engine_findings.append(
+                            Finding(role="ANCHOR", category=finding ["kategorie"], value=",".join(finding.get("treffer", [] )), base_weight = 7.0)
+                        )
+                    else:
+                        engine_findings.append(
+                            Finding(role="ENRICHMENT", category=finding["kategorie"], value=",".join(finding.get("treffer",[])), base_weight=1.5)
+                        )    
                 with st.expander("Genaue Text-Treffer anzeigen"):
                     for finding in text_findings:
                         st.markdown(f"**{finding['kategorie']}** ({finding['anzahl']}x)")
@@ -95,13 +119,13 @@ with col2:
 
 st.divider()
 
-# ==========================================
-# GESAMT-RISIKOBEWERTUNG (DYNAMISCHES BANNER)
-# ==========================================
+
+# GESAMT-RISIKOBEWERTUNG DYNAMISCHES BANNER
+
 if uploaded_files or raw_text:
     st.subheader("Digital Footprint Risk Score")
     
-    score, level, breakdown = calculate_risk_score(exif_results, text_findings)
+    score, level, breakdown = evaluate_findings(engine_findings)
     
     m1, m2 = st.columns(2)
     m1.metric("Risiko Score (0-100)", f"{score} Punkte")
@@ -110,11 +134,11 @@ if uploaded_files or raw_text:
     st.progress(score / 100)
     
     # Dynamisches Feedback-Banner passend zur Stufe
-    if "KRITISCH" in level:
+    if score >= 75:
         st.error(" KRITISCHE BEDROHUNG: Die Daten enthalten direkte Angriffsvektoren (z. B. Live-Standort oder Identitäts-Anker).")
-    elif "HOCH" in level:
+    elif score >= 45:
         st.warning(" HOHE BEDROHUNG: Mehrere sensible Datenpunkte vergrößern die Angriffsfläche deutlich.")
-    elif "MITTEL" in level or "GERING" in level:
+    elif score >= 20:
         st.info(" MÄSSIGES RISIKO: Einzelne Informationen exponiert. Geringe direkte Missbrauchsgefahr.")
     else:
         st.success(" SICHER: Es wurden keine verwertbaren Spuren gefunden.")
