@@ -54,12 +54,12 @@ with col1:
         if gps_findings:
             st.error(f" KRITISCH: GPS-Geodaten in {len(gps_findings)} Datei(en) gefunden!")
             all_findings = gps_findings + exif_findings
-            st.dataframe(pd.DataFrame(all_findings), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(all_findings), width="stretch", hide_index=True)
             
         # SZENARIO B & C: HOCH / MITTEL (Nur EXIF-Metadaten)
         elif exif_findings:
             st.warning(f"UNKRITISCH: Metadaten in {len(exif_findings)} Datei(en) gefunden.")
-            st.dataframe(pd.DataFrame(exif_findings), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(exif_findings), width="stretch", hide_index=True)
             
         # SZENARIO D: SICHER (Keine Metadaten)
         else:
@@ -146,4 +146,4 @@ if uploaded_files or raw_text:
     if breakdown:
         st.write("### Detailauswertung (Threat Breakdown):")
         df_breakdown = pd.DataFrame(breakdown, columns=["Schwachstelle / Fund", "Vektor-Bewertung", "Schweregrad"])
-        st.dataframe(df_breakdown, use_container_width=True, hide_index=True)
+        st.dataframe(df_breakdown, width="stretch", hide_index=True)
