@@ -1,8 +1,6 @@
 import re
 from modules.risk_engine import Finding
 
-# OPTIMIERUNG 1: re.compile() lagert die Muster-Übersetzung aus.  F0CB-5AEF
-# Das wird nur 1x beim Start geladen und macht das Programm bei 1000+ Texten bis zu 10x schneller.
 #Fürs testen beibehalten: PATTERNS sind noch ausbaufähig, struktur ja aber schauen was noch auffällig ist? 
 PATTERNS = {
     "E-Mail-Adresse":{
