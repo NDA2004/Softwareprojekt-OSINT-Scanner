@@ -9,7 +9,7 @@ class Finding:
     base_weight: float 
     confidence: float = 1.0  
 
-
+#Matrix zur bestimmung der Risiken verbesserungen folgen
 SYNERGY_MATRIX = {
     ("Standort", "Täglicher Ablauf"): 1.8,      
     ("Standort", "Identität"): 1.6,     
@@ -55,7 +55,7 @@ def evaluate_findings(findings: List[Finding]) -> Tuple[int, str, List[dict]]:
             "Schweregrad": "Synergie-Verstärker"
         })
 
-    # 4. Normierung auf 0-100
+    # Die Bewertung der Risikobewertung
     final_score = min(100, int(round((base_score + synergy_bonus) * 10)))
 
     if final_score >= 75:
