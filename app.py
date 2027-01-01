@@ -1,6 +1,5 @@
 import streamlit as st
 import pandas as pd
-import html
 from modules.image_analyzer import extract_exif
 from modules.text_analyzer import analyze_text_pii
 from modules.risk_engine import evaluate_findings, Finding
@@ -68,6 +67,7 @@ with col1:
         st.write("Bereinigte Daten herunterladen")
         for i, file in enumerate(uploaded_files):
             try:
+                file.seek(0)
                 clean_data = safe_usage(file)
                 st.download_button(
                     label=f"Bereinigt speichern: clean_{file.name}",
@@ -88,31 +88,25 @@ with col2:
     )
     
     text_findings = []
-    if raw_text:
+    valid_text = False
+    if raw_text.strip():
         MAX_LENGTH = 5000
         if len(raw_text) > MAX_LENGTH:
             st.error(f"Eingabe zu lang! Erlaubt sind max. {MAX_LENGTH} Zeichen.")
         else:
-            safe_text = html.escape(raw_text)
-            text_findings = analyze_text_pii(safe_text)
+            valid_text = True
+            text_findings = analyze_text_pii(raw_text)
             
             # SZENARIOS A, B, C: Funde im Text
             if text_findings:
                 st.warning(f" {len(text_findings)} sensible Datenkategorien im Text erkannt!")
-                for finding in text_findings:
-                    if finding["kategorie"] in ["Identität", "Nutzername"]:
-                        engine_findings.append(
-                            Finding(role="ANCHOR", category=finding ["kategorie"], value=",".join(finding.get("treffer", [] )), base_weight = 7.0)
-                        )
-                    else:
-                        engine_findings.append(
-                            Finding(role="ENRICHMENT", category=finding["kategorie"], value=",".join(finding.get("treffer",[])), base_weight=1.5)
-                        )    
+                engine_findings.extend(text_findings)
+
                 with st.expander("Genaue Text-Treffer anzeigen"):
                     for finding in text_findings:
-                        st.markdown(f"**{finding['kategorie']}** ({finding['anzahl']}x)")
-                        if "treffer" in finding:
-                            st.write(f"↳ Auslöser: `{', '.join(finding['treffer'])}`")
+                        st.markdown(f"**{finding.category}** ({finding.role})")
+                        st.write("Auslöser:", finding.value)
+                    
             # SZENARIO D: Text eingegeben, aber komplett sauber
             else:
                 st.success("SICHER: Keine PII-Muster oder Anomalien im Text erkannt.")
@@ -122,7 +116,7 @@ st.divider()
 
 # GESAMT-RISIKOBEWERTUNG DYNAMISCHES BANNER
 
-if uploaded_files or raw_text:
+if uploaded_files or valid_text:
     st.subheader("Digital Footprint Risk Score")
     
     score, level, breakdown = evaluate_findings(engine_findings)
@@ -140,6 +134,10 @@ if uploaded_files or raw_text:
         st.warning(" HOHE BEDROHUNG: Mehrere sensible Datenpunkte vergrößern die Angriffsfläche deutlich.")
     elif score >= 20:
         st.info(" MÄSSIGES RISIKO: Einzelne Informationen exponiert. Geringe direkte Missbrauchsgefahr.")
+    
+    elif engine_findings:
+        st.info(
+            f"GERINGES RISIKO: {len(engine_findings)} Kontextpunkt(e) erkannt, aber ohne direkte PII schwer zuordbar.")
     else:
         st.success(" SICHER: Es wurden keine verwertbaren Spuren gefunden.")
     
